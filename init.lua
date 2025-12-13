@@ -91,7 +91,7 @@ vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 
 -- Set to true if you have a Nerd Font installed and selected in the terminal
-vim.g.have_nerd_font = false
+vim.g.have_nerd_font = true
 
 -- [[ Setting options ]]
 -- See `:help vim.o`
@@ -282,6 +282,100 @@ require('lazy').setup({
         changedelete = { text = '~' },
       },
     },
+  },
+  { -- Colorize color codes (hex, rgb, etc.)
+    'catgoose/nvim-colorizer.lua',
+    event = 'BufReadPre',
+    config = function()
+      require('colorizer').setup({
+        filetypes = {
+          '*', -- Enable for all filetypes
+        },
+        user_default_options = {
+          RGB = true, -- #RGB hex codes
+          RRGGBB = true, -- #RRGGBB hex codes
+          names = false, -- "Name" codes like Blue or Red
+          RRGGBBAA = true, -- #RRGGBBAA hex codes
+          rgb_fn = true, -- CSS rgb() and rgba() functions
+          hsl_fn = true, -- CSS hsl() and hsla() functions
+          css = true, -- Enable all CSS features
+          css_fn = true, -- Enable all CSS *functions*
+          mode = 'virtualtext', -- Show as boxes in the margin
+          tailwind = false, -- Enable tailwind colors
+          sass = { enable = false }, -- Enable sass colors
+          virtualtext = '■',
+        },
+      })
+    end,
+  },
+  {
+    'windwp/nvim-ts-autotag',
+    event = 'InsertEnter',
+    dependencies = { 'nvim-treesitter/nvim-treesitter' },
+    ft = { 'html', 'xml', 'javascript', 'typescript', 'javascriptreact', 'typescriptreact' },
+    opts = {
+      opts = {
+        enable_close = true, -- Auto close tags
+        enable_rename = true, -- Auto rename pairs of tags
+        enable_close_on_slash = false -- Auto close on trailing </
+      }
+    },
+  },
+  { -- Auto pairs for brackets, braces, quotes, etc.
+    'windwp/nvim-autopairs',
+    event = 'InsertEnter',
+    dependencies = { 'hrsh7th/nvim-cmp' },
+    config = function()
+      require('nvim-autopairs').setup({
+        check_ts = true, -- treesitter integration
+        ts_config = {
+          lua = {'string'},-- it will not add a pair on that treesitter node
+          javascript = {'template_string'},
+          java = false,-- don't check treesitter on java
+        }
+      })
+      
+      -- Integration with nvim-cmp
+      local cmp_autopairs = require('nvim-autopairs.completion.cmp')
+      local cmp = require('cmp')
+      cmp.event:on(
+        'confirm_done',
+        cmp_autopairs.on_confirm_done()
+      )
+    end,
+  },
+  {
+    'iamcco/markdown-preview.nvim',
+    cmd = { 'MarkdownPreviewToggle', 'MarkdownPreview', 'MarkdownPreviewStop' },
+    build = 'cd app && yarn install',
+    init = function()
+      vim.g.mkdp_filetypes = { 'markdown' }
+    end,
+    ft = { 'markdown' },
+  },
+
+  {
+    'nvim-tree/nvim-tree.lua',
+    version = '*',
+    lazy = false,
+    dependencies = {
+      'nvim-tree/nvim-web-devicons',
+    },
+    config = function()
+      require('nvim-tree').setup {}
+      -- Add keybind to toggle nvim-tree
+      vim.keymap.set('n', '<leader>e', '<cmd>NvimTreeToggle<CR>', { desc = 'Toggle [E]xplorer' })
+    end,
+  },
+
+  {
+    'lervag/vimtex',
+    lazy = false, -- we don't want to lazy load VimTeX
+    -- tag = "v2.15", -- uncomment to pin to a specific release
+    init = function()
+      -- VimTeX configuration goes here, e.g.
+      vim.g.vimtex_view_method = 'zathura'
+    end,
   },
 
   -- NOTE: Plugins can also be configured to run Lua code when they are loaded.
@@ -826,16 +920,51 @@ require('lazy').setup({
         -- you will need to read `:help ins-completion`
         --
         -- No, but seriously. Please read `:help ins-completion`, it is really good!
-        --
-        -- All presets have the following mappings:
-        -- <tab>/<s-tab>: move to right/left of your snippet expansion
-        -- <c-space>: Open menu or open docs if already open
-        -- <c-n>/<c-p> or <up>/<down>: Select next/previous item
-        -- <c-e>: Hide menu
-        -- <c-k>: Toggle signature help
-        --
-        -- See :h blink-cmp-config-keymap for defining your own keymap
         preset = 'default',
+        mapping = cmp.mapping.preset.insert {
+          -- Select the [n]ext item
+          ['<C-n>'] = cmp.mapping.select_next_item(),
+          -- Select the [p]revious item
+          ['<C-p>'] = cmp.mapping.select_prev_item(),
+
+          -- Scroll the documentation window [b]ack / [f]orward
+          ['<C-b>'] = cmp.mapping.scroll_docs(-4),
+          ['<C-f>'] = cmp.mapping.scroll_docs(4),
+
+          -- Accept ([y]es) the completion.
+          --  This will auto-import if your LSP supports it.
+          --  This will expand snippets if the LSP sent a snippet.
+          ['<C-CR>'] = cmp.mapping.confirm { select = true },
+
+          -- If you prefer more traditional completion keymaps,
+          -- you can uncomment the following lines
+          --['<CR>'] = cmp.mapping.confirm { select = true },
+          --['<Tab>'] = cmp.mapping.select_next_item(),
+          --['<S-Tab>'] = cmp.mapping.select_prev_item(),
+
+          -- Manually trigger a completion from nvim-cmp.
+          --  Generally you don't need this, because nvim-cmp will display
+          --  completions whenever it has completion options available.
+          ['<C-Space>'] = cmp.mapping.complete {},
+
+          -- Think of <c-l> as moving to the right of your snippet expansion.
+          --  So if you have a snippet that's like:
+          --  function $name($args)
+          --    $body
+          --  end
+          --
+          -- <c-l> will move you to the right of each of the expansion locations.
+          -- <c-h> is similar, except moving you backwards.
+          ['<C-l>'] = cmp.mapping(function()
+            if luasnip.expand_or_locally_jumpable() then
+              luasnip.expand_or_jump()
+            end
+          end, { 'i', 's' }),
+          ['<C-h>'] = cmp.mapping(function()
+            if luasnip.locally_jumpable(-1) then
+              luasnip.jump(-1)
+            end
+          end, { 'i', 's' }),
 
         -- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
         --    https://github.com/L3MON4D3/LuaSnip?tab=readme-ov-file#keymaps
@@ -931,7 +1060,11 @@ require('lazy').setup({
       -- cursor location to LINE:COLUMN
       ---@diagnostic disable-next-line: duplicate-set-field
       statusline.section_location = function()
-        return '%2l:%-2v'
+        -- Show filetype, wordcount, then LINE:COLUMN.
+        -- Use vim.fn.wordcount() to get the current buffer's word count.
+        local wc = vim.fn.wordcount()
+        local words = wc and wc.words or 0
+        return '%y ' .. tostring(words) .. ' words | %2l:%-2v'
       end
 
       -- ... and there is more!
@@ -944,7 +1077,7 @@ require('lazy').setup({
     main = 'nvim-treesitter.configs', -- Sets main module to use for opts
     -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
     opts = {
-      ensure_installed = { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' },
+      ensure_installed = { 'lua', 'vim', 'vimdoc', 'html', 'javascript', 'typescript', 'css' },
       -- Autoinstall languages that are not installed
       auto_install = true,
       highlight = {
@@ -1014,3 +1147,44 @@ require('lazy').setup({
 
 -- The line beneath this is called `modeline`. See `:help modeline`
 -- vim: ts=2 sts=2 sw=2 et
+
+-- Enable spell checking automatically for notes/markdown and provide a toggle
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = { 'markdown', 'text', 'gitcommit' },
+  callback = function()
+    vim.opt_local.spell = true
+    vim.opt_local.spelllang = 'en_us'
+  end,
+})
+
+-- Toggle mapping for spell: <leader>st (avoids conflict with Telescope <leader>ss)
+vim.keymap.set('n', '<leader>st', function()
+  vim.opt.spell = not vim.opt.spell:get()
+  print('spell: ' .. tostring(vim.opt.spell:get()))
+end, { desc = 'Toggle spell' })
+
+-- Make spelling mistakes more visible (undercurl + subtle background)
+local function set_spell_highlights()
+  -- GUI / truecolor highlights: use background + reverse to be very visible
+  vim.cmd([[highlight default SpellBad gui=undercurl,bold,reverse guisp=#FF5555 guibg=#5A1010 guifg=#FFFFFF]])
+  vim.cmd([[highlight default SpellCap gui=undercurl,bold,reverse guisp=#FFA500 guibg=#5A3A10 guifg=#FFFFFF]])
+  vim.cmd([[highlight default SpellRare gui=undercurl,bold,reverse guisp=#FFD700 guibg=#5A4A10 guifg=#000000]])
+  vim.cmd([[highlight default SpellLocal gui=undercurl,bold,reverse guisp=#00CCCC guibg=#105A5A guifg=#FFFFFF]])
+  -- Strong fallbacks for terminals that don't support guibg/guisp: use reverse+bold
+  vim.cmd([[highlight default SpellBad cterm=reverse,bold ctermfg=White ctermbg=Red]])
+  vim.cmd([[highlight default SpellCap cterm=reverse,bold ctermfg=White ctermbg=Yellow]])
+  vim.cmd([[highlight default SpellRare cterm=reverse,bold ctermfg=Black ctermbg=Yellow]])
+  vim.cmd([[highlight default SpellLocal cterm=reverse,bold ctermfg=White ctermbg=Cyan]])
+end
+
+set_spell_highlights()
+
+-- Reapply when colorscheme changes so these stay visible
+vim.api.nvim_create_autocmd('ColorScheme', { callback = set_spell_highlights })
+
+-- Ensure true color support (helps guibg/guisp show in modern terminals)
+vim.opt.termguicolors = true
+
+-- User command to reapply highlights without restarting Neovim
+vim.api.nvim_create_user_command('SpellHighlights', set_spell_highlights, { desc = 'Reapply spell highlight groups' })
+
