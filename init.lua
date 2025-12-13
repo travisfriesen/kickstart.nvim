@@ -291,6 +291,29 @@ require('lazy').setup({
       }
     },
   },
+  { -- Auto pairs for brackets, braces, quotes, etc.
+    'windwp/nvim-autopairs',
+    event = 'InsertEnter',
+    dependencies = { 'hrsh7th/nvim-cmp' },
+    config = function()
+      require('nvim-autopairs').setup({
+        check_ts = true, -- treesitter integration
+        ts_config = {
+          lua = {'string'},-- it will not add a pair on that treesitter node
+          javascript = {'template_string'},
+          java = false,-- don't check treesitter on java
+        }
+      })
+      
+      -- Integration with nvim-cmp
+      local cmp_autopairs = require('nvim-autopairs.completion.cmp')
+      local cmp = require('cmp')
+      cmp.event:on(
+        'confirm_done',
+        cmp_autopairs.on_confirm_done()
+      )
+    end,
+  },
   {
     'iamcco/markdown-preview.nvim',
     cmd = { 'MarkdownPreviewToggle', 'MarkdownPreview', 'MarkdownPreviewStop' },
@@ -959,7 +982,11 @@ require('lazy').setup({
       -- cursor location to LINE:COLUMN
       ---@diagnostic disable-next-line: duplicate-set-field
       statusline.section_location = function()
-        return '%2l:%-2v'
+        -- Show filetype, wordcount, then LINE:COLUMN.
+        -- Use vim.fn.wordcount() to get the current buffer's word count.
+        local wc = vim.fn.wordcount()
+        local words = wc and wc.words or 0
+        return '%y ' .. tostring(words) .. ' words | %2l:%-2v'
       end
 
       -- ... and there is more!
@@ -1042,3 +1069,44 @@ require('lazy').setup({
 
 -- The line beneath this is called `modeline`. See `:help modeline`
 -- vim: ts=2 sts=2 sw=2 et
+
+-- Enable spell checking automatically for notes/markdown and provide a toggle
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = { 'markdown', 'text', 'gitcommit' },
+  callback = function()
+    vim.opt_local.spell = true
+    vim.opt_local.spelllang = 'en_us'
+  end,
+})
+
+-- Toggle mapping for spell: <leader>st (avoids conflict with Telescope <leader>ss)
+vim.keymap.set('n', '<leader>st', function()
+  vim.opt.spell = not vim.opt.spell:get()
+  print('spell: ' .. tostring(vim.opt.spell:get()))
+end, { desc = 'Toggle spell' })
+
+-- Make spelling mistakes more visible (undercurl + subtle background)
+local function set_spell_highlights()
+  -- GUI / truecolor highlights: use background + reverse to be very visible
+  vim.cmd([[highlight default SpellBad gui=undercurl,bold,reverse guisp=#FF5555 guibg=#5A1010 guifg=#FFFFFF]])
+  vim.cmd([[highlight default SpellCap gui=undercurl,bold,reverse guisp=#FFA500 guibg=#5A3A10 guifg=#FFFFFF]])
+  vim.cmd([[highlight default SpellRare gui=undercurl,bold,reverse guisp=#FFD700 guibg=#5A4A10 guifg=#000000]])
+  vim.cmd([[highlight default SpellLocal gui=undercurl,bold,reverse guisp=#00CCCC guibg=#105A5A guifg=#FFFFFF]])
+  -- Strong fallbacks for terminals that don't support guibg/guisp: use reverse+bold
+  vim.cmd([[highlight default SpellBad cterm=reverse,bold ctermfg=White ctermbg=Red]])
+  vim.cmd([[highlight default SpellCap cterm=reverse,bold ctermfg=White ctermbg=Yellow]])
+  vim.cmd([[highlight default SpellRare cterm=reverse,bold ctermfg=Black ctermbg=Yellow]])
+  vim.cmd([[highlight default SpellLocal cterm=reverse,bold ctermfg=White ctermbg=Cyan]])
+end
+
+set_spell_highlights()
+
+-- Reapply when colorscheme changes so these stay visible
+vim.api.nvim_create_autocmd('ColorScheme', { callback = set_spell_highlights })
+
+-- Ensure true color support (helps guibg/guisp show in modern terminals)
+vim.opt.termguicolors = true
+
+-- User command to reapply highlights without restarting Neovim
+vim.api.nvim_create_user_command('SpellHighlights', set_spell_highlights, { desc = 'Reapply spell highlight groups' })
+
