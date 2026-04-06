@@ -67,6 +67,9 @@ vim.o.cursorline = true
 -- Minimal number of screen lines to keep above and below the cursor.
 vim.o.scrolloff = 10
 
+-- Set text width to 80 for wraping purposes
+vim.o.textwidth = 80
+
 -- if performing an operation that would fail due to unsaved changes in the buffer (like `:q`),
 -- instead raise a dialog asking if you wish to save the current file(s)
 -- See `:help 'confirm'`
@@ -95,21 +98,6 @@ vim.keymap.set('t', '<Esc><Esc>', '<C-\\><C-n>', { desc = 'Exit terminal mode' }
 -- vim.keymap.set('n', '<right>', '<cmd>echo "Use l to move!!"<CR>')
 -- vim.keymap.set('n', '<up>', '<cmd>echo "Use k to move!!"<CR>')
 -- vim.keymap.set('n', '<down>', '<cmd>echo "Use j to move!!"<CR>')
-
--- -- Keybinds to make split navigation easier.
--- --  Use CTRL+<hjkl> to switch between windows
--- --
--- --  See `:help wincmd` for a list of all window commands
--- vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
--- vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
--- vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
--- vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
---
--- NOTE: Some terminals have colliding keymaps or are not able to send distinct keycodes
--- vim.keymap.set("n", "<C-S-h>", "<C-w>H", { desc = "Move window to the left" })
--- vim.keymap.set("n", "<C-S-l>", "<C-w>L", { desc = "Move window to the right" })
--- vim.keymap.set("n", "<C-S-j>", "<C-w>J", { desc = "Move window to the lower" })
--- vim.keymap.set("n", "<C-S-k>", "<C-w>K", { desc = "Move window to the upper" })
 
 -- [[ Basic Autocommands ]]
 --  See `:help lua-guide-autocommands`
@@ -153,6 +141,37 @@ rtp:prepend(lazypath)
 -- NOTE: Here is where you install your plugins.
 require('lazy').setup({
   -- NOTE: Plugins can be added with a link (or for a github repo: 'owner/repo' link).
+  -- { 'github/copilot.vim' },
+  {
+    'stevearc/conform.nvim',
+    opts = {},
+  },
+  {
+    'samuelstranges/spellbound.nvim',
+    opts = {
+      ui = {
+        enable = true,
+        suggestion_preview = true,
+      },
+      mappings = {
+        leader = '<leader>te',
+      },
+    },
+    keys = {
+      { '<leader>te', desc = 'Toggle Spellbound [E]ditor' },
+    },
+  },
+  {
+    'MeanderingProgrammer/render-markdown.nvim',
+    dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-mini/mini.nvim' }, -- if you use the mini.nvim suite
+    -- dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-mini/mini.icons' },        -- if you use standalone mini plugins
+    -- dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-tree/nvim-web-devicons' }, -- if you prefer nvim-web-devicons
+    ---@module 'render-markdown'
+    ---@type render.md.UserConfig
+    opts = {},
+
+    vim.keymap.set('n', '<leader>tm', '<cmd>RenderMarkdown toggle<CR>', { desc = 'Toggle [M]arkdown preview' }),
+  },
   {
     'alexghergh/nvim-tmux-navigation',
     config = function()
@@ -250,6 +269,24 @@ require('lazy').setup({
     ft = { 'markdown' },
   },
 
+  -- Citation management: fuzzy-search a .bib file and insert @citekeys
+  -- Set vim.g.telescope_bibtex_filepath to your .bib file path
+  {
+    'nvim-telescope/telescope-bibtex.nvim',
+    dependencies = { 'nvim-telescope/telescope.nvim' },
+    ft = { 'markdown', 'tex', 'pandoc' },
+    config = function()
+      require('telescope').load_extension 'bibtex'
+      require('telescope._extensions.bibtex').setup {
+        global_files = { vim.fn.expand '~/.config/papis/library.bib' },
+        format = 'pandoc',
+      }
+    end,
+    keys = {
+      { '<leader>sc', '<cmd>Telescope bibtex<CR>', desc = '[S]earch [C]itations' },
+    },
+  },
+
   {
     'nvim-tree/nvim-tree.lua',
     version = '*',
@@ -260,7 +297,7 @@ require('lazy').setup({
     config = function()
       require('nvim-tree').setup {}
       -- Add keybind to toggle nvim-tree
-      vim.keymap.set('n', '<leader>e', '<cmd>NvimTreeToggle<CR>', { desc = 'Toggle [E]xplorer' })
+      vim.keymap.set('n', '<leader>tf', '<cmd>NvimTreeToggle<CR>', { desc = 'Toggle [F]ile Explorer' })
     end,
   },
 
@@ -340,14 +377,6 @@ require('lazy').setup({
       },
     },
   },
-
-  -- NOTE: Plugins can specify dependencies.
-  --
-  -- The dependencies are proper plugin specifications as well - anything
-  -- you do for a plugin at the top level, you can do for a dependency.
-  --
-  -- Use the `dependencies` key to specify the dependencies of a particular plugin
-
   { -- Fuzzy Finder (files, lsp, etc)
     'nvim-telescope/telescope.nvim',
     event = 'VimEnter',
@@ -945,33 +974,6 @@ require('lazy').setup({
     --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
     --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
   },
-
-  -- The following comments only work if you have downloaded the kickstart repo, not just copy pasted the
-  -- init.lua. If you want these files, they are in the repository, so you can just download them and
-  -- place them in the correct locations.
-
-  -- NOTE: Next step on your Neovim journey: Add/Configure additional plugins for Kickstart
-  --
-  --  Here are some example plugins that I've included in the Kickstart repository.
-  --  Uncomment any of the lines below to enable them (you will need to restart nvim).
-  --
-  -- require 'kickstart.plugins.debug',
-  -- require 'kickstart.plugins.indent_line',
-  -- require 'kickstart.plugins.lint',
-  -- require 'kickstart.plugins.autopairs',
-  -- require 'kickstart.plugins.neo-tree',
-  -- require 'kickstart.plugins.gitsigns', -- adds gitsigns recommend keymaps
-
-  -- NOTE: The import below can automatically add your own plugins, configuration, etc from `lua/custom/plugins/*.lua`
-  --    This is the easiest way to modularize your config.
-  --
-  --  Uncomment the following line and add your plugins to `lua/custom/plugins/*.lua` to get going.
-  -- { import = 'custom.plugins' },
-  --
-  -- For additional information with loading, sourcing and examples see `:help lazy.nvim-🔌-plugin-spec`
-  -- Or use telescope!
-  -- In normal mode type `<space>sh` then write `lazy.nvim-plugin`
-  -- you can continue same window with `<space>sr` which resumes last telescope search
 }, {
   ui = {
     -- If you are using a Nerd Font: set icons to an empty table which will use the
@@ -994,9 +996,6 @@ require('lazy').setup({
   },
 })
 
--- The line beneath this is called `modeline`. See `:help modeline`
--- vim: ts=2 sts=2 sw=2 et
-
 -- Enable spell checking automatically for notes/markdown and provide a toggle
 vim.api.nvim_create_autocmd('FileType', {
   pattern = { 'markdown', 'text', 'gitcommit' },
@@ -1007,28 +1006,25 @@ vim.api.nvim_create_autocmd('FileType', {
 })
 
 -- Toggle mapping for spell: <leader>st (avoids conflict with Telescope <leader>ss)
-vim.keymap.set('n', '<leader>st', function()
+vim.keymap.set('n', '<leader>ts', function()
   vim.opt.spell = not vim.opt.spell:get()
   print('spell: ' .. tostring(vim.opt.spell:get()))
-end, { desc = 'Toggle spell' })
+end, { desc = 'Toggle [S]pellcheck' })
 
 -- Make spelling mistakes more visible (undercurl + subtle background)
 local function set_spell_highlights()
-  -- GUI / truecolor highlights: use background + reverse to be very visible
-  vim.cmd [[highlight default SpellBad gui=undercurl,bold,reverse guisp=#FF5555 guibg=#5A1010 guifg=#FFFFFF]]
-  vim.cmd [[highlight default SpellCap gui=undercurl,bold,reverse guisp=#FFA500 guibg=#5A3A10 guifg=#FFFFFF]]
-  vim.cmd [[highlight default SpellRare gui=undercurl,bold,reverse guisp=#FFD700 guibg=#5A4A10 guifg=#000000]]
-  vim.cmd [[highlight default SpellLocal gui=undercurl,bold,reverse guisp=#00CCCC guibg=#105A5A guifg=#FFFFFF]]
-  -- Strong fallbacks for terminals that don't support guibg/guisp: use reverse+bold
-  vim.cmd [[highlight default SpellBad cterm=reverse,bold ctermfg=White ctermbg=Red]]
-  vim.cmd [[highlight default SpellCap cterm=reverse,bold ctermfg=White ctermbg=Yellow]]
-  vim.cmd [[highlight default SpellRare cterm=reverse,bold ctermfg=Black ctermbg=Yellow]]
-  vim.cmd [[highlight default SpellLocal cterm=reverse,bold ctermfg=White ctermbg=Cyan]]
+  -- Force override even if colorscheme defines it
+  vim.cmd [[highlight! SpellBad gui=undercurl,underline,bold guisp=#FF5555 guibg=#5A1010 guifg=#FFFFFF]]
+  vim.cmd [[highlight! SpellCap gui=undercurl,underline,bold guisp=#FFA500 guibg=#5A3A10 guifg=#FFFFFF]]
+  vim.cmd [[highlight! SpellRare gui=undercurl,underline,bold guisp=#FFD700 guibg=#5A4A10 guifg=#000000]]
+  vim.cmd [[highlight! SpellLocal gui=undercurl,underline,bold guisp=#00CCCC guibg=#105A5A guifg=#FFFFFF]]
+  vim.cmd [[highlight! SpellBad cterm=underline,reverse,bold ctermfg=White ctermbg=Red]]
+  vim.cmd [[highlight! SpellCap cterm=underline,reverse,bold ctermfg=White ctermbg=Yellow]]
+  vim.cmd [[highlight! SpellRare cterm=underline,reverse,bold ctermfg=Black ctermbg=Yellow]]
+  vim.cmd [[highlight! SpellLocal cterm=underline,reverse,bold ctermfg=White ctermbg=Cyan]]
 end
 
 set_spell_highlights()
-
--- Reapply when colorscheme changes so these stay visible
 vim.api.nvim_create_autocmd('ColorScheme', { callback = set_spell_highlights })
 
 -- Ensure true color support (helps guibg/guisp show in modern terminals)
