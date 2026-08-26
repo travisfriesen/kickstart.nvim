@@ -142,9 +142,34 @@ rtp:prepend(lazypath)
 require('lazy').setup({
   -- NOTE: Plugins can be added with a link (or for a github repo: 'owner/repo' link).
   -- { 'github/copilot.vim' },
+  -- {
+  --   'm4xshen/hardtime.nvim',
+  --   lazy = false,
+  --   dependencies = { 'MunifTanjim/nui.nvim' },
+  --   opts = {},
+  -- },
   {
-    'stevearc/conform.nvim',
-    opts = {},
+    dir = '~/Documents/tf-git/leetcode-practice',
+    config = function()
+      require('lpractice').setup {
+        lang = 'python', -- default language
+        binary = vim.fn.expand '~/Documents/tf-git/leetcode-practice/.venv/bin/lpractice',
+        test_key = '<leader>rt',
+        submit_key = '<leader>rs',
+        split = 'vsplit',
+      }
+    end,
+  },
+  {
+    'rcarriga/nvim-notify',
+    config = function()
+      local notify = require 'notify'
+      notify.setup {
+        -- Optional: customize how long the reminder stays on screen
+        timeout = 3000,
+      }
+      vim.notify = notify -- This is the key line
+    end,
   },
   {
     'samuelstranges/spellbound.nvim',
@@ -735,6 +760,11 @@ require('lazy').setup({
       local ensure_installed = vim.tbl_keys(servers or {})
       vim.list_extend(ensure_installed, {
         'stylua', -- Used to format Lua code
+        'prettier', -- JS/TS/JSX/TSX/JSON/Markdown
+        'black', -- Python
+        'isort', -- Python import sorting
+        'google-java-format', -- Java
+        'clang-format', -- C/C++
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
@@ -775,7 +805,7 @@ require('lazy').setup({
         -- Disable "format_on_save lsp_fallback" for languages that don't
         -- have a well standardized coding style. You can add additional
         -- languages here or re-enable it for the disabled ones.
-        local disable_filetypes = { c = true, cpp = true }
+        local disable_filetypes = { c = true }
         if disable_filetypes[vim.bo[bufnr].filetype] then
           return nil
         else
@@ -785,13 +815,22 @@ require('lazy').setup({
           }
         end
       end,
+      formatters = {
+        prettier = {
+          prepend_args = { '--prose-wrap', 'always', '--print-width', '80' },
+        },
+      },
       formatters_by_ft = {
         lua = { 'stylua' },
-        -- Conform can also run multiple formatters sequentially
-        -- python = { "isort", "black" },
-        --
-        -- You can use 'stop_after_first' to run the first available formatter from the list
-        -- javascript = { "prettierd", "prettier", stop_after_first = true },
+        markdown = { 'prettier' },
+        javascript = { 'prettier' },
+        typescript = { 'prettier' },
+        javascriptreact = { 'prettier' },
+        typescriptreact = { 'prettier' },
+        json = { 'prettier' },
+        python = { 'isort', 'black' },
+        java = { 'google-java-format' },
+        cpp = { 'clang-format' },
       },
     },
   },
@@ -950,29 +989,34 @@ require('lazy').setup({
     end,
   },
   { -- Highlight, edit, and navigate code
+    -- The old `master` branch (config via `nvim-treesitter.configs`) is
+    -- archived upstream and buggy on Neovim 0.12+. `main` is a rewrite:
+    -- it only installs parsers/queries, highlighting/indent are enabled
+    -- via the autocmd below. See https://github.com/nvim-treesitter/nvim-treesitter
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main',
+    lazy = false,
     build = ':TSUpdate',
-    main = 'nvim-treesitter.configs', -- Sets main module to use for opts
-    -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
-    opts = {
-      ensure_installed = { 'lua', 'vim', 'vimdoc', 'html', 'javascript', 'typescript', 'css' },
-      -- Autoinstall languages that are not installed
-      auto_install = true,
-      highlight = {
-        enable = true,
-        -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-        --  If you are experiencing weird indenting issues, add the language to
-        --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-        additional_vim_regex_highlighting = { 'ruby' },
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-    },
-    -- There are additional nvim-treesitter modules that you can use to interact
-    -- with nvim-treesitter. You should go explore a few and see what interests you:
-    --
-    --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
-    --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
-    --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
+    config = function()
+      local ensure_installed = { 'lua', 'vim', 'vimdoc', 'html', 'javascript', 'typescript', 'css' }
+      require('nvim-treesitter').install(ensure_installed)
+
+      vim.api.nvim_create_autocmd('FileType', {
+        callback = function(args)
+          local lang = vim.treesitter.language.get_lang(args.match) or args.match
+          local ok, added = pcall(vim.treesitter.language.add, lang)
+          if not ok or not added then
+            return
+          end
+          vim.treesitter.start()
+          -- Indentation is still experimental upstream; skip languages that
+          -- rely on vim's regex indenter (e.g. ruby).
+          if lang ~= 'ruby' then
+            vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
+        end,
+      })
+    end,
   },
 }, {
   ui = {
